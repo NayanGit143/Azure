@@ -1,0 +1,19 @@
+## Cloud Basics: Service Models, Regions, AZs, Subscriptions and Resource Groups
+
+**Core Concept:** Cloud computing means renting IT services from a provider. You choose how much to manage yourself, where it runs and how it's organised.
+
+**Key Takeaways:**
+- **IaaS / PaaS / SaaS:** With IaaS you manage the OS and above, with PaaS your app and data, and with SaaS you just use the software (still managing users, data and settings).
+- **Regions and AZs:** A region is a geographic area. Availability Zones are physically separate locations within a supported region.
+- **High availability:** Spread your app across zones to survive a zone failure. Use a second region to survive a regional outage.
+- **Organisation (Azure):** A subscription handles billing and limits. A resource group holds related resources, and deleting it deletes them all.
+
+**Example:** A college results website can run on Azure App Service (PaaS) in Central India, with its resources grouped together.
+
+```bash
+# Create a resource group
+az group create --name rg-results --location centralindia
+
+# Delete it and everything inside
+az group delete --name rg-results
+```
