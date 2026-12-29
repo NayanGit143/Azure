@@ -17,3 +17,133 @@ az group create --name rg-results --location centralindia
 # Delete it and everything inside
 az group delete --name rg-results
 ```
+
+
+
+<!-- Day 2 -->
+
+## Azure Portal, CLI and Cloud Shell
+
+**Core Concept:** The Portal and CLI are two ways to manage Azure resources: by clicking or by typing commands. Cloud Shell is a browser-based terminal where you can run those commands without installing anything.
+
+**Key Takeaways:**
+- **Portal:** Best for exploring, learning and checking costs or status.
+- **CLI:** `az <group> <action> --options` commands, ideal for repeatable tasks and scripts.
+- **Cloud Shell:** Bash or PowerShell with `az` preinstalled and sign-in handled for you.
+- **Local CLI:** Install it on your computer and run `az login` before use.
+
+**Example:** Think of ordering food: the Portal is picking from a picture menu, while the CLI is a written order you can reuse. To create resource groups for several departments, use a loop:
+
+```bash
+# Bash: one resource group per department
+for dept in cs it mech civil; do
+  az group create --name "rg-$dept" --location centralindia
+done
+```
+
+
+<!-- Day 3 -->
+
+## Microsoft Entra ID: Users, Groups, RBAC and Managed Identities
+
+**Core Concept:** Microsoft Entra ID is the cloud identity service that verifies who a user or application is. Azure RBAC then controls what that identity can do with Azure resources.
+
+**Key Takeaways:**
+- **Users and groups:** A user is a person's identity (member or guest). Assign access to groups to make joining and leaving easy to manage.
+- **RBAC:** Each role assignment combines who, what role and what scope. Permissions flow down from management group to subscription, resource group and resource.
+- **Least privilege:** Reader views, Contributor manages resources but can't grant access, and Owner can do both. Give the smallest role at the narrowest scope.
+- **Managed identities:** Apps authenticate without stored passwords. System-assigned is tied to one resource, while user-assigned can be shared.
+
+**Example:** Your ID card proves who you are (authentication), but entering the exam strong room needs permission (authorization). In Azure, this gives a group view-only access to one resource group:
+
+```bash
+# Replace the placeholders with your group's object ID and subscription ID
+az role assignment create \
+  --assignee-object-id <group-object-id> \
+  --assignee-principal-type Group \
+  --role Reader \
+  --scope /subscriptions/<subscription-id>/resourceGroups/rg-results
+```
+
+
+<!-- Day 4 -->
+
+
+## Azure Storage Accounts: Services, Access Tiers and Redundancy
+
+**Core Concept:** A storage account is a uniquely named Azure resource that holds files, file shares, messages and NoSQL records. You choose a service by the type of data, a blob tier by how often it's accessed and redundancy by the failures it must survive.
+
+**Key Takeaways:**
+- **Four services:** Each handles a different kind of data.
+
+| Service | Stores | Example use |
+|---|---|---|
+| Blob | Files and unstructured data, inside containers | Result PDFs, photos |
+| Files | Mountable shared folders | Exam office file share |
+| Queues | Messages up to 64 KB | Pending result emails |
+| Tables | Key-value records, found by PartitionKey + RowKey | Download logs |
+
+- **Blob access tiers:** Cooler tiers cost less to store but more to access. Early deletion or tier changes can incur a fee.
+
+| Tier      | Best for              | Minimum stay  | Access    |
+|---        |---                    |---            |---        |
+| Hot       | Frequent use          | None          | Immediate |
+| Cool      | Occasional use        | 30 days       | Immediate |
+| Cold      | Rare use              | 90 days       | Immediate |
+| Archive   | Long-term retention   | 180 days      | Rehydrate first, can take hours |
+
+- **Redundancy:** This is chosen separately from the tier.
+
+| Option    | Copies                        | Protects against      |
+|---        |---                            |---                    |
+| LRS       | 3 in one datacentre           | Disk or rack failure  |
+| ZRS       | Across 3 availability zones   | Zone failure          |
+| GRS       | LRS plus a second region      | Regional outage       |
+| GZRS      | ZRS plus a second region      | Zone failure and regional outage |
+
+- **Operations:** Lifecycle rules move or delete blobs as they age. Geo-replication is delayed, so recent writes can be lost in a regional failover.
+
+**Real-World Analogy / Example:** A storage account is like a college records department: a document cabinet (Blob), a shared staff folder (Files), a pending-task tray (Queues) and an index register (Tables). A new result PDF goes into a private Blob container in Hot and moves to cooler tiers as demand drops.
+
+```bash
+# Replace <account-name>; needs a blob data role and an existing container
+az storage blob upload --account-name <account-name> \
+  -c results -n result.pdf -f result.pdf \
+  --tier Hot --auth-mode login
+```
+
+4. Keys vs SAS vs managed identity
+Method	Think of it as	Use when
+Account key	Master key to the whole building	Avoid if possible
+SAS token	Visitor pass with limits and expiry	A student downloads one PDF
+Managed identity	Staff ID card for your app	Your Azure app accesses storage
+
+A user delegation SAS is signed using Entra ID instead of the account key, so prefer it. Anyone holding a SAS link can use it, so keep it short-lived.
+
+
+
+## Azure App Service (Web Apps and APIs)
+
+**Core Concept:** App Service is Azure's platform (PaaS) for hosting web apps and APIs. You bring the code, and Azure manages the servers.
+
+**Key Takeaways:**
+- **Plans and scaling:** The plan's SKU sets compute and features. Scale up for a bigger machine or higher tier, and scale out for more instances.
+
+      Tier	    Use for	      Notable features
+      Free      (F1)	        Learning	Daily CPU limit, no custom domain
+      Basic     (B1)	         Dev and small sites	Custom domain, SSL, manual scaling
+      Standard  (S1)	         Production	Deployment slots, autoscale
+      Premium   (P-series)	  Heavier production	Faster hardware, more instances and slots
+      Isolated	Strict network isolation	Dedicated environment
+- **App settings:** Exposed to code as environment variables. Changes restart the app, and environment-specific values should be marked as slot settings.
+- **Deployment slots (Standard and above):** Deploy to staging, test, then swap into production. Swap back to roll back.
+- **CI/CD and domains:** Automate build and deployment with tools such as GitHub Actions. Map a custom domain through DNS, bind an SSL certificate and enable HTTPS Only.
+
+**Example:** For results day, test the new version in staging, swap it live and add instances before the traffic arrives.
+
+```bash
+# Replace <app-name> with your web app's name
+az webapp deployment slot swap -g rg-web -n <app-name> --slot staging
+az appservice plan update -g rg-web -n plan-results --number-of-workers 3
+```
+
